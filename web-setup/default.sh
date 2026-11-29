@@ -27,6 +27,7 @@ EOF
   claude plugin marketplace add anthropics/claude-plugins-official || true
   claude plugin install -y general-dev-skills@suntory-n-water-marketplace || true
   claude plugin install -y visual-html@suntory-n-water-marketplace || true
+  claude plugin install -y gutai-chusho@suntory-n-water-marketplace || true
   claude plugin install -y mattpocock-skills@claude-plugins-official || true
 ) &
 
