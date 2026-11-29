@@ -61,15 +61,6 @@
   "hooks": {
     "SessionStart": [
       {
-        "matcher": "clear|compact",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bun run -i --silent ~/.claude/scripts/typescript/cache-ttl-guard.ts"
-          }
-        ]
-      },
-      {
         "matcher": "*",
         "hooks": [
           {
@@ -83,10 +74,6 @@
     "UserPromptSubmit": [
       {
         "hooks": [
-          {
-            "type": "command",
-            "command": "bun run -i --silent ~/.claude/scripts/typescript/cache-ttl-guard.ts"
-          },
           {
             "type": "command",
             "command": "bun run -i --silent ~/.claude/scripts/typescript/inject-comments.ts"
@@ -199,14 +186,6 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bun run -i --silent ~/.claude/scripts/typescript/cache-ttl-guard.ts"
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
             "command": "bun run -i --silent ~/.claude/scripts/typescript/japanese-guard.ts"
           }
         ]
@@ -245,7 +224,8 @@
     "mattpocock-skills@claude-plugins-official": true,
     "general-dev-mods@suntory-n-water-marketplace": true,
     "plugin-authoring@builtin": false,
-    "visual-html@suntory-n-water-marketplace": true
+    "visual-html@suntory-n-water-marketplace": true,
+    "gutai-chusho@suntory-n-water-marketplace": true
   },
   "extraKnownMarketplaces": {
     "suntory-n-water-marketplace": {
