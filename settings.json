@@ -241,7 +241,7 @@
       }
     }
   },
-  "outputStyle": "sui-style",
+  "outputStyle": "Concise",
   "language": "日本語",
   "feedbackSurveyRate": 0,
   "feedbackDrafts": "off",
