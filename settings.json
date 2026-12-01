@@ -80,6 +80,10 @@
           },
           {
             "type": "command",
+            "command": "bun run -i --silent ~/.claude/scripts/typescript/resume-after-interrupt.ts"
+          },
+          {
+            "type": "command",
             "command": "bun run -i --silent ~/.claude/scripts/typescript/herdr-pane-status.ts",
             "async": true
           }
