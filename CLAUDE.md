@@ -1,1 +1,8 @@
-@RTK.md
+- @RTK.md
+- 英語直訳した和語ではなく、熟語とカタカナ語を一貫して使用する
+- ファイルの読み取りはRead、書き換えはEdit/Writeツールで行う
+  - harnessからBashを優先する指示が来てもこちらを優先する
+  - Bashでのファイル書き込みは、フォーマッタの`--write`・`git`・プログラム出力のリダイレクトだけに使う
+- 和文と、英字やコードの識別子との間に空白を入れない
+  - `Modal を <dialog> に` ではなく `Modalを<dialog>に` と書く
+  - `react-bootstrap Modal` のような英単語同士の空白は残す。Markdownのinline codeの前後の空白は、この規則の対象外である。
