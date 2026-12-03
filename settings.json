@@ -41,23 +41,6 @@
   },
   "model": "opus",
   "disableClaudeAiConnectors": true,
-  "skillOverrides": {
-    "dataviz": "off",
-    "artifact-capabilities": "off",
-    "artifact-diagramming": "off",
-    "artifact-design": "off",
-    "claude-api": "off",
-    "deep-research": "off",
-    "schedule": "off",
-    "run": "off",
-    "loop": "off",
-    "verify": "off",
-    "keybindings-help": "off",
-    "fewer-permission-prompts": "off",
-    "init": "off",
-    "claude-in-chrome": "off",
-    "update-config": "off"
-  },
   "hooks": {
     "SessionStart": [
       {
