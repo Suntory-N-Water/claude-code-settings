@@ -7,45 +7,44 @@ import { defineHook } from 'cc-hooks-ts';
 import * as v from 'valibot';
 import { PUSH_REQUEST, requests, userRequests } from './unfinished-work-guard.ts';
 
+// ターンを終える前に、テスト・push・調査をしたかを hook 自身が確かめ、足りなければ Stop を差し戻す。
+// 「テストを通した」「push した」「調べた」という Claude の本文は信用せず、コマンドの終了コード・git の状態・
+// このターンのツール呼び出しだけを見る。
 // https://dev.to/jeremy_longshore/claude-code-stop-hook-block-until-reads-and-tests-are-real-43ao の考え方を取り入れたもの。
-// 「テストを通した」「push した」「調べた」という Claude の本文は確かめず、hook が自分でコマンドを実行し、
-// git の状態とこのターンのツール呼び出しを見て、足りなければ Stop を差し戻す。
-// 基盤はこのファイル 1 つで、何を確かめるかはリポジトリの .claude/gates.json に書く。ファイルがないリポジトリでは何もしない
+//
+// 登録: ~/.claude/settings.json の hooks.UserPromptSubmit と hooks.Stop
+// 設定: 各リポジトリの .claude/stop-checks.json(書き方は stop-checks.schema.json)。ファイルがないリポジトリでは何もしない
 
-const GATES_FILE = join('.claude', 'gates.json');
-const STATE_DIR = join(homedir(), '.claude', 'state', 'evidence-gate');
-const DEFAULT_CHECK_TIMEOUT_MS = 120_000;
+const CONFIG_FILE = join('.claude', 'stop-checks.json');
+const STATE_DIR = join(homedir(), '.claude', 'state', 'stop-checks');
+const DEFAULT_TIMEOUT_MS = 120_000;
 const DEFAULT_MAX_BLOCKS = 3;
 const OUTPUT_TAIL_LINES = 30;
 const MAX_UNTRACKED_BYTES = 1024 * 1024;
 
-const GatesSchema = v.object({
-  // ファイルを変えたターンの終わりに hook が自分で実行するコマンド。終了コードが 0 以外なら差し戻す
-  checks: v.optional(
+// 各項目の意味は stop-checks.schema.json の description に書く。エディタで設定ファイルを開くと表示される
+const ConfigSchema = v.object({
+  $schema: v.optional(v.string()),
+  commands: v.optional(
     v.array(
       v.object({
         name: v.string(),
         run: v.pipe(v.array(v.string()), v.minLength(1)),
-        timeout_ms: v.optional(v.number()),
+        timeoutMs: v.optional(v.number()),
       }),
     ),
     [],
   ),
-  // セッション中に push を頼まれていて、このターンでファイルを変えたとき、コミット漏れと push 漏れを差し戻す
   push: v.optional(
     v.object({
-      // ブランチを切らずにこのブランチへ push する運用のリポジトリで指定する。PR を頼まれたセッションでは見ない
       branch: v.optional(v.string()),
-      // 利用者が自分でコミットするファイル(トークン入りの settings.json など)。コミット漏れとして数えない
-      ignore: v.optional(v.array(v.string()), []),
+      excludePaths: v.optional(v.array(v.string()), []),
     }),
   ),
-  // 調べるよう頼まれたのにツールを 1 回も使わずに答えたターン、推測で答えたターンを差し戻す
-  research: v.optional(v.boolean(), false),
-  // 同じ依頼で差し戻す回数の上限。直せない失敗で終わらなくなるのを防ぐ
-  max_blocks: v.optional(v.number(), DEFAULT_MAX_BLOCKS),
+  requireResearch: v.optional(v.boolean(), false),
+  maxBlocks: v.optional(v.number(), DEFAULT_MAX_BLOCKS),
 });
-type Gates = v.InferOutput<typeof GatesSchema>;
+type Config = v.InferOutput<typeof ConfigSchema>;
 
 type State = {
   promptId?: string;
@@ -53,16 +52,16 @@ type State = {
   // 依頼を受けた時点の作業ツリーの指紋。Stop の時点と比べて、このターンでファイルを変えたかを決める
   startFingerprint?: string | null;
   blocks?: number;
-  // checks がすべて通った作業ツリーの指紋。同じ状態で何度も実行しない
+  // commands がすべて通った作業ツリーの指紋。同じ状態で何度も実行しない
   passedFingerprint?: string;
 };
 
-export function loadGates(projectDir: string): Gates | undefined {
-  const path = join(projectDir, GATES_FILE);
+export function loadConfig(projectDir: string): Config | undefined {
+  const path = join(projectDir, CONFIG_FILE);
   if (!existsSync(path)) {
     return undefined;
   }
-  return v.parse(GatesSchema, JSON.parse(readFileSync(path, 'utf8')));
+  return v.parse(ConfigSchema, JSON.parse(readFileSync(path, 'utf8')));
 }
 
 function statePath(sessionId: string): string {
@@ -111,14 +110,14 @@ function tail(text: string): string {
   return text.trimEnd().split('\n').slice(-OUTPUT_TAIL_LINES).join('\n');
 }
 
-export function runChecks(cwd: string, checks: Gates['checks']): string[] {
+export function runCommands(cwd: string, commands: Config['commands']): string[] {
   const failures: string[] = [];
-  for (const check of checks) {
+  for (const check of commands) {
     const result = Bun.spawnSync(check.run, {
       cwd,
       stdout: 'pipe',
       stderr: 'pipe',
-      timeout: check.timeout_ms ?? DEFAULT_CHECK_TIMEOUT_MS,
+      timeout: check.timeoutMs ?? DEFAULT_TIMEOUT_MS,
       env: { ...process.env, CI: '1' },
     });
     if (result.exitCode === 0) {
@@ -135,7 +134,7 @@ export function runChecks(cwd: string, checks: Gates['checks']): string[] {
 
 export function pushProblems(
   cwd: string,
-  push: NonNullable<Gates['push']>,
+  push: NonNullable<Config['push']>,
   prRequested: boolean,
 ): string[] {
   const problems: string[] = [];
@@ -145,7 +144,7 @@ export function pushProblems(
       `いまのブランチは「${branch || '(detached)'}」です。このリポジトリはブランチを切らずに ${push.branch} へ push する運用です。`,
     );
   }
-  const ignored = new Set(push.ignore);
+  const ignored = new Set(push.excludePaths);
   const dirty = git(cwd, ['status', '--porcelain=v1', '-uall'])
     .out.split('\n')
     .filter(Boolean)
@@ -257,8 +256,8 @@ const hook = defineHook({
     const { input } = context;
     const projectDir = process.env.CLAUDE_PROJECT_DIR ?? input.cwd;
     try {
-      const gates = loadGates(projectDir);
-      if (gates === undefined) {
+      const config = loadConfig(projectDir);
+      if (config === undefined) {
         return context.success();
       }
 
@@ -283,28 +282,28 @@ const hook = defineHook({
       }
 
       const state = readState(input.session_id);
-      if ((state.blocks ?? 0) >= gates.max_blocks) {
+      if ((state.blocks ?? 0) >= config.maxBlocks) {
         return context.success();
       }
 
       const problems: string[] = [];
       const current = fingerprint(projectDir);
       const changed = current !== null && current !== state.startFingerprint;
-      if (changed && gates.checks.length > 0 && current !== state.passedFingerprint) {
-        const failures = runChecks(projectDir, gates.checks);
+      if (changed && config.commands.length > 0 && current !== state.passedFingerprint) {
+        const failures = runCommands(projectDir, config.commands);
         problems.push(...failures);
         if (failures.length === 0) {
           state.passedFingerprint = current;
         }
       }
-      if (changed && gates.push !== undefined) {
+      if (changed && config.push !== undefined) {
         const request = userRequests(input.transcript_path);
         if (requests(PUSH_REQUEST, request)) {
           const prRequested = requests(/\bPR\b|プルリク/giu, request);
-          problems.push(...pushProblems(projectDir, gates.push, prRequested));
+          problems.push(...pushProblems(projectDir, config.push, prRequested));
         }
       }
-      if (gates.research) {
+      if (config.requireResearch) {
         problems.push(
           ...researchProblems(
             state.prompt ?? '',
@@ -327,8 +326,8 @@ const hook = defineHook({
         },
       });
     } catch (err) {
-      // gates.json の書き間違いなどでこの hook が壊れても、作業は止めない
-      process.stderr.write(`[evidence-gate] ${err instanceof Error ? err.message : String(err)}\n`);
+      // stop-checks.json の書き間違いなどでこの hook が壊れても、作業は止めない
+      process.stderr.write(`[stop-checks] ${err instanceof Error ? err.message : String(err)}\n`);
       return context.success();
     }
   },

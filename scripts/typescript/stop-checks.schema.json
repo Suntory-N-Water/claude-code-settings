@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/Suntory-N-Water/claude-code-settings/main/scripts/typescript/stop-checks.schema.json",
+  "title": "stop-checks",
+  "description": "リポジトリの .claude/stop-checks.json の書き方。~/.claude/scripts/typescript/stop-checks.ts(settings.json の hooks.Stop と hooks.UserPromptSubmit に登録)が読み、Claude がターンを終える前に、ここに書いた内容を hook 自身が確かめる。足りなければ終了を差し戻す。このファイルがないリポジトリでは何もしない。",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "このスキーマの URL。エディタが補完と説明の表示に使う。"
+    },
+    "commands": {
+      "type": "array",
+      "description": "このターンでファイルが変わったとき、hook が自分で実行するコマンド。1 つでも終了コードが 0 以外なら差し戻す。前回すべて通ったときから作業ツリーが変わっていなければ実行しない。",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "run"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "差し戻すときの理由文に出す名前。例: テスト"
+          },
+          "run": {
+            "type": "array",
+            "items": { "type": "string" },
+            "minItems": 1,
+            "description": "実行するコマンドと引数。シェルを通さず、リポジトリのルートで実行する。例: [\"bun\", \"test\"]"
+          },
+          "timeoutMs": {
+            "type": "number",
+            "description": "このコマンドを打ち切るまでのミリ秒。省略すると 120000。settings.json の Stop hook の timeout より短くする。"
+          }
+        }
+      }
+    },
+    "push": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "セッション中に push を頼まれていて、このターンでファイルが変わったとき、未コミットの変更と未 push のコミットが残っていれば差し戻す。",
+      "properties": {
+        "branch": {
+          "type": "string",
+          "description": "ブランチを切らずに push するブランチ。いまのブランチがこれと違えば差し戻す。PR を頼まれたセッションでは見ない。"
+        },
+        "excludePaths": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": [],
+          "description": "未コミットでも差し戻さないファイル。リポジトリのルートからのパス。トークン入りの settings.json のように、利用者が自分でコミットするファイルを書く。"
+        }
+      }
+    },
+    "requireResearch": {
+      "type": "boolean",
+      "default": false,
+      "description": "true にすると、「調べて」「公式ドキュメント」などを頼まれたのにツールを 1 回も使わずに答えたターンと、ツールを使わずに推測や一般論で答えたターンを差し戻す。"
+    },
+    "maxBlocks": {
+      "type": "number",
+      "default": 3,
+      "description": "1 つの依頼で差し戻す回数の上限。直せない失敗でターンが終わらなくなるのを防ぐ。"
+    }
+  }
+}
