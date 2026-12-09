@@ -84,6 +84,11 @@
           },
           {
             "type": "command",
+            "command": "bun run -i --silent ~/.claude/scripts/typescript/evidence-gate.ts",
+            "timeout": 30
+          },
+          {
+            "type": "command",
             "command": "bun run -i --silent ~/.claude/scripts/typescript/herdr-pane-status.ts",
             "async": true
           }
@@ -191,6 +196,15 @@
           {
             "type": "command",
             "command": "bun run -i --silent ~/.claude/scripts/typescript/japanese-guard.ts"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun run -i --silent ~/.claude/scripts/typescript/evidence-gate.ts",
+            "timeout": 600
           }
         ]
       }
