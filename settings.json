@@ -84,7 +84,7 @@
           },
           {
             "type": "command",
-            "command": "bun run -i --silent ~/.claude/scripts/typescript/evidence-gate.ts",
+            "command": "bun run -i --silent ~/.claude/scripts/typescript/stop-checks.ts",
             "timeout": 30
           },
           {
@@ -203,7 +203,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bun run -i --silent ~/.claude/scripts/typescript/evidence-gate.ts",
+            "command": "bun run -i --silent ~/.claude/scripts/typescript/stop-checks.ts",
             "timeout": 600
           }
         ]
