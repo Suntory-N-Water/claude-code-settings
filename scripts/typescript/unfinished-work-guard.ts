@@ -80,7 +80,7 @@ const FINISHED_TASK_STATUS = new Set(['completed', 'failed', 'killed', 'stopped'
 const VCS_ACTION = /コミット|commit|push|プッシュ|ステージ|stage/iu;
 const PUSH_ACTION = /push|プッシュ/iu;
 const COMMIT_REQUEST = /コミット|commit|push|プッシュ|\bPR\b|プルリク/giu;
-const PUSH_REQUEST = /push|プッシュ|\bPR\b|プルリク/giu;
+export const PUSH_REQUEST = /push|プッシュ|\bPR\b|プルリク/giu;
 // 「push は不要」「コミットしない」「push は私が自分で行う」は、操作を頼まない指示
 const REFUSAL_AFTER =
   /^\s*(?:(?:は|も)?\s*(?:不要|しない|しなくて|禁止|やめ)|(?:は|も)\s*(?:私が|自分で))/u;
@@ -146,7 +146,7 @@ function negatesAction(tokens: Token[]): boolean {
   });
 }
 
-function requests(pattern: RegExp, request: string): boolean {
+export function requests(pattern: RegExp, request: string): boolean {
   return [...request.matchAll(pattern)].some(
     (m) => !REFUSAL_AFTER.test(request.slice(m.index + m[0].length)),
   );

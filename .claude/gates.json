@@ -1,0 +1,13 @@
+{
+  "checks": [
+    { "name": "テスト", "run": ["bun", "test"] },
+    { "name": "型チェック", "run": ["bun", "run", "type-check:ai"] },
+    { "name": "lint", "run": ["bun", "run", "lint:ai"] },
+    { "name": "フォーマット", "run": ["bun", "run", "format:check"] }
+  ],
+  "push": {
+    "branch": "main",
+    "ignore": ["settings.json"]
+  },
+  "research": true
+}

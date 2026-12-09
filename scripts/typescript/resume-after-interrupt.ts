@@ -46,7 +46,7 @@ export async function followsInterrupt(transcriptPath: string, prompt: string): 
   for (let i = lines.length - 1; i >= 0; i--) {
     let record: TranscriptRecord;
     try {
-      record = JSON.parse(lines[i]);
+      record = JSON.parse(lines[i] ?? '');
     } catch {
       continue;
     }
