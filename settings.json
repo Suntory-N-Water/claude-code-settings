@@ -67,6 +67,10 @@
             "type": "command",
             "command": "sh ~/.claude/hooks/herdr-agent-state.sh session",
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "bun run -i --silent ~/.claude/scripts/typescript/unfinished-work-guard.ts"
           }
         ]
       }
@@ -81,11 +85,6 @@
           {
             "type": "command",
             "command": "bun run -i --silent ~/.claude/scripts/typescript/resume-after-interrupt.ts"
-          },
-          {
-            "type": "command",
-            "command": "bun run -i --silent ~/.claude/scripts/typescript/stop-checks.ts",
-            "timeout": 30
           },
           {
             "type": "command",
@@ -203,8 +202,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bun run -i --silent ~/.claude/scripts/typescript/stop-checks.ts",
-            "timeout": 600
+            "command": "bun run -i --silent ~/.claude/scripts/typescript/unfinished-work-guard.ts"
           }
         ]
       }
