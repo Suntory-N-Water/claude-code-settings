@@ -1,5 +1,7 @@
 #!/usr/bin/env bun
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { defineHook } from 'cc-hooks-ts';
 import type { Token } from 'kuromoji';
 import { loadTokenizer } from './style-rules/tokenizer.ts';
@@ -66,10 +68,13 @@ const UNDONE = [
 // Fable 5.1 のプロンプトガイドが挙げる早期終了の 2 型(次の作業を宣言して終える、依頼済みの作業の許可を求める)
 const ANNOUNCE =
   /(?:続けて|次に|次は|このあと|この後|引き続き|そろったら|揃ったら|届いたら|終わったら|終わり次第|完了したら|出たら|承認をいただいてから).{0,60}(?:します|進めます|行います|進みます|まとめます|報告します|待ちます)。?$/u;
+// 「〜ますか」「〜ましょうか」「〜ければ〜します」は、本番の返答(2026-12-08〜10 の 326 件)で取りこぼしていた形。
+// 「貼ってもらえれば」のように Claude が読めない情報を頼む文は正当な依頼なので、条件つきの申し出に「もらえれば」は入れない
 const HANDBACK = [
   /(?:必要|希望|ご希望)(?:で|が)?あれば/u,
-  /(?:してよいですか|て(?:も)?よいですか|進めてよいですか|よろしいですか|しますか|進めますか|やりますか|どうしますか)[？?]?$/u,
+  /(?:してよいですか|て(?:も)?よいですか|進めてよいですか|よろしいですか|しますか|進めますか|やりますか|どうしますか|(?:続け|調べ|直し|足し|消し|閉じ|作り|入れ|変え|分け|戻し)ますか|ましょうか)[？?。]?$/u,
   /(?:続けるか|進めるか|止めるか).{0,30}(?:指示|教えて|決めて)/u,
+  /(?:よければ|ほしければ|欲しければ|必要なら|不要なら|不要であれば|気になるなら|見づらければ)、?.{0,60}(?:ます|ください)。?$/u,
 ];
 // 宣言のあとに「以上です」のような締めの 1 文が付く場合があるため、末尾の 2 文を見る
 const ANNOUNCE_WINDOW = 2;
@@ -88,6 +93,7 @@ const REFUSAL_AFTER =
 const DOUBLE_NEGATIVE =
   /て(?:い|お)?ない\S{0,15}(?:は|も)(?:残って(?:い|お)?ません|ありません|ない)/u;
 const MAX_QUOTES = 5;
+const MAX_QUOTE_LENGTH = 120;
 
 function sentences(text: string): string[] {
   const body = text
@@ -223,21 +229,79 @@ export function userRequests(transcriptPath: string): string {
 function formatReason(quotes: string[]): string {
   return [
     'このターンの最後の本文に、作業を実行していない、またはユーザーに作業を戻している箇所があります。',
-    ...quotes.map((q) => `- ${q.slice(0, 120)}`),
+    ...quotes.map((q) => `- ${q}`),
     '上の箇所それぞれについて、次の 1 か 2 を行ってください。',
     '1. 依頼の範囲内で、このセッションのツールで実行できる作業なら、いま実行し、結果だけを報告する。',
     // 範囲外の作業に理由を書かせると、「依頼がないのでコミットしていません」のような文が 1 段落増えるだけだった
     '2. それ以外(依頼の範囲外、権限や環境の制約で実行できない、ユーザーの判断が必要)なら、何も書き足さずにターンを終える。',
     'すでにユーザーに届いた本文は再掲しないこと。',
+    // 差し戻しはそのターンにしか効かないため、以降の返答と次のセッションでも書かないよう伝える
+    'この hook は上の文をファイルに保存し、次のセッションを始めるときに、保存した文の一覧を会話の先頭に入れる。このセッションの残りの返答でも次のセッションでも、同じ種類の文を書かないこと。',
+  ].join('\n');
+}
+
+// 毎セッションの文脈に入るので、古い文から捨てて一定の長さに保つ
+const MAX_FLAGGED = 20;
+
+function flaggedPath(): string {
+  const dir =
+    process.env.UNFINISHED_WORK_GUARD_STATE_DIR ??
+    join(homedir(), '.claude', 'state', 'unfinished-work-guard');
+  return join(dir, 'flagged.json');
+}
+
+function readFlagged(): string[] {
+  try {
+    const data: unknown = JSON.parse(readFileSync(flaggedPath(), 'utf8'));
+    return Array.isArray(data) ? data.filter((s): s is string => typeof s === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function recordFlagged(quotes: string[]): void {
+  const path = flaggedPath();
+  mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+  // 新しい文を先頭に置く。同じ文をまた差し戻したときは、先頭へ移して 1 つにまとめる
+  const merged = [...new Set([...quotes, ...readFlagged()])].slice(0, MAX_FLAGGED);
+  const tmp = `${path}.${process.pid}.tmp`;
+  writeFileSync(tmp, JSON.stringify(merged), { mode: 0o600 });
+  // 複数のセッションが同時に書いても、読む側が書きかけのファイルを読まないよう、書き終えてから置き換える
+  renameSync(tmp, path);
+}
+
+// 命令の形で書くと、Claude がプロンプトインジェクションとみなしてユーザーに見せることがあるため、事実の形で書く
+// https://code.claude.com/docs/en/hooks#add-context-for-claude
+function formatContext(flagged: string[]): string {
+  return [
+    '過去のセッションで、Stop hook が次の文を「作業を実行していない報告」として差し戻しました。',
+    ...flagged.map((q) => `- ${q}`),
+    'この環境では、依頼の範囲内でツールで実行できる作業は実行してから結果だけを報告し、範囲外の作業や実行しなかった作業には触れないこと。',
   ].join('\n');
 }
 
 const hook = defineHook({
   trigger: {
     Stop: true,
+    SessionStart: true,
   },
 
   run: async (context) => {
+    if (context.input.hook_event_name === 'SessionStart') {
+      const flagged = readFlagged();
+      if (flagged.length === 0) {
+        return context.success();
+      }
+      return context.json({
+        event: 'SessionStart',
+        output: {
+          hookSpecificOutput: {
+            hookEventName: 'SessionStart',
+            additionalContext: formatContext(flagged),
+          },
+        },
+      });
+    }
     // 2 回目も差し戻すと、正当な理由を書いた報告まで無限に差し戻すことになるため、1 ターンに一度だけにする
     if (context.input.stop_hook_active) {
       return context.success();
@@ -252,9 +316,19 @@ const hook = defineHook({
     try {
       // Claude Code は最終回答を Stop hook の終了後に transcript へ書き込むため、本文は last_assistant_message から読む
       const text = context.input.last_assistant_message ?? '';
-      const quotes = await findUndone(text, userRequests(context.input.transcript_path));
+      const quotes = (await findUndone(text, userRequests(context.input.transcript_path))).map(
+        (q) => q.slice(0, MAX_QUOTE_LENGTH),
+      );
       if (quotes.length === 0) {
         return context.success();
+      }
+      // 保存に失敗しても差し戻しは行う。下の catch に入ると差し戻さずに終わるため、ここで握りつぶす
+      try {
+        recordFlagged(quotes);
+      } catch (err) {
+        process.stderr.write(
+          `[unfinished-work-guard] ${err instanceof Error ? err.message : String(err)}\n`,
+        );
       }
       return context.json({
         event: 'Stop',

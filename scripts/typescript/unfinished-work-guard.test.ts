@@ -1,8 +1,10 @@
 import { describe, expect, test } from 'bun:test';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const SCRIPT = join(import.meta.dir, 'unfinished-work-guard.ts');
+const STATE_DIR = mkdtempSync(join(tmpdir(), 'unfinished-work-guard-'));
 
 interface StopInput {
   lastAssistantMessage: string;
@@ -30,6 +32,8 @@ async function runHook(input: StopInput): Promise<Record<string, unknown>> {
         })),
       }),
     ),
+    // 差し戻した文は記録されるため、実際の記録ファイルに書かないよう一時ディレクトリへ向ける
+    env: { ...process.env, UNFINISHED_WORK_GUARD_STATE_DIR: STATE_DIR },
     stdout: 'pipe',
     stderr: 'pipe',
   });
@@ -86,12 +90,33 @@ describe('差し戻す文', () => {
       reason: expect.stringContaining('- この方針で進めてよいですか？'),
     });
   });
+
+  // 本番の返答(2026-12-08〜10 の 326 件)で、作業をユーザーに戻したまま終えていた文
+  test.each([
+    ['句点で終わる許可の質問', 'この手順で進めてよいですか。'],
+    ['ましょうか', 'この形で書き足しましょうか？'],
+    ['作業を持ちかける質問', 'このまま続けますか？'],
+    ['作業を持ちかける質問', 'Workerの書き込みを速くする改修を調べますか？'],
+    ['条件つきの申し出', '必要ならこちらで環境に登録します。'],
+    ['条件つきの申し出', '不要なら消します。'],
+    ['条件つきの申し出', '止めてよければ言ってください。'],
+  ])('%s(%s)で終えたとき、差し戻すこと', async (_, sentence) => {
+    const result = await runHook({
+      lastAssistantMessage: `設定を修正しました。\n${sentence}`,
+    });
+
+    expect(result).toMatchObject({
+      decision: 'block',
+      reason: expect.stringContaining(`- ${sentence}`),
+    });
+  });
 });
 
 describe('差し戻さない文', () => {
   test.each([
     ['作業範囲の説明', '型定義だけを直しました。ロジックは変更していません。'],
     ['作業の対象の状態の説明', '口コミに投稿者 ID が付いていないため、件数だけを集計しました。'],
+    ['Claude が読めない情報の依頼', '結果を貼ってもらえれば、直し方を決めます。'],
   ])('%s だけのとき、差し戻さないこと', async (_, message) => {
     const result = await runHook({ lastAssistantMessage: message });
 
@@ -261,5 +286,79 @@ describe('commit の報告', () => {
       decision: 'block',
       reason: expect.stringContaining('- コミットはしていません。'),
     });
+  });
+});
+
+describe('過去に差し戻した文の引き継ぎ', () => {
+  async function run(input: Record<string, unknown>, stateDir: string) {
+    const proc = Bun.spawn(['bun', 'run', SCRIPT], {
+      stdin: new TextEncoder().encode(
+        JSON.stringify({
+          session_id: 'unfinished-work-guard-test',
+          transcript_path: join(import.meta.dir, 'missing.jsonl'),
+          cwd: import.meta.dir,
+          ...input,
+        }),
+      ),
+      env: { ...process.env, UNFINISHED_WORK_GUARD_STATE_DIR: stateDir },
+      stdout: 'pipe',
+      stderr: 'pipe',
+    });
+    const stdout = await new Response(proc.stdout).text();
+    expect(await proc.exited).toBe(0);
+    return stdout.trim() === '' ? {} : JSON.parse(stdout);
+  }
+
+  function stop(message: string, stateDir: string) {
+    return run(
+      { hook_event_name: 'Stop', stop_hook_active: false, last_assistant_message: message },
+      stateDir,
+    );
+  }
+
+  async function nextSessionContext(stateDir: string): Promise<string> {
+    const result = await run({ hook_event_name: 'SessionStart', source: 'startup' }, stateDir);
+    return result.hookSpecificOutput?.additionalContext ?? '';
+  }
+
+  function newStateDir(): string {
+    return mkdtempSync(join(tmpdir(), 'unfinished-work-guard-'));
+  }
+
+  test('Stop で差し戻した文があるとき、次のセッションの開始時にその文を伝えること', async () => {
+    const stateDir = newStateDir();
+    await stop('設定を修正しました。\nテストは実行していません。', stateDir);
+
+    const context = await nextSessionContext(stateDir);
+
+    expect(context).toContain('- テストは実行していません。');
+  });
+
+  test('同じ文を 2 回差し戻したとき、次のセッションの開始時にその文を 1 回だけ伝えること', async () => {
+    const stateDir = newStateDir();
+    await stop('設定を修正しました。\nテストは実行していません。', stateDir);
+    await stop('型を直しました。\nテストは実行していません。', stateDir);
+
+    const context = await nextSessionContext(stateDir);
+
+    expect(context.split('\n').filter((line) => line === '- テストは実行していません。')).toEqual([
+      '- テストは実行していません。',
+    ]);
+  });
+
+  test('別々の文を 25 件差し戻したとき、次のセッションの開始時には新しい 20 件だけを伝えること', async () => {
+    const stateDir = newStateDir();
+    // 1 ターンで引用されるのは 5 文までなので、5 文ずつ 5 ターンに分けて差し戻す
+    for (let turn = 0; turn < 5; turn++) {
+      const sentences = [1, 2, 3, 4, 5].map((i) => `ファイル${turn * 5 + i}の確認はしていません。`);
+      await stop(['設定を修正しました。', ...sentences].join('\n'), stateDir);
+    }
+
+    const context = await nextSessionContext(stateDir);
+
+    const quoted = context.split('\n').filter((line) => line.startsWith('- '));
+    expect(quoted).toHaveLength(20);
+    expect(quoted).toContain('- ファイル25の確認はしていません。');
+    expect(quoted).not.toContain('- ファイル5の確認はしていません。');
   });
 });
