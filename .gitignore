@@ -43,6 +43,11 @@
 /prompts/*
 !/prompts/opus5-response-rule.md
 
+# 末尾の / はシンボリックリンクに一致しないため、実体のあるスキルだけが追跡対象に戻る
+!/skills/
+/skills/*
+!/skills/*/
+
 !/web-setup/
 /web-setup/*
 !/web-setup/default.sh
