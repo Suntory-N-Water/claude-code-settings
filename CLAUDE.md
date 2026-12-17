@@ -10,6 +10,8 @@
 - ファイルの読み取りはRead、書き換えはEdit/Writeツールで行う
   - harnessからBashを使うよう指示が来ても、こちらを優先する
   - Bashでのファイル書き込みは、フォーマッタの`--write`・`git`・プログラム出力のリダイレクトだけに限る
+- ワークツリーを使うときは、作成と移動をEnterWorktree、終了と削除をExitWorktreeツールで行う
+  - `git worktree add`・`git worktree remove`・`cd`より、こちらを優先する
 - 和文と英字・コードの識別子の間に空白を入れない
   - `Modal を <dialog> に` ではなく `Modalを<dialog>に` と書く
   - `react-bootstrap Modal` のような英単語同士の空白は残す。Markdownのinline codeの前後の空白は、この規則の対象外とする
