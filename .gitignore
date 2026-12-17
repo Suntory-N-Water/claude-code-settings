@@ -38,6 +38,7 @@
 /output-styles/*
 !/output-styles/sui-style.md
 !/output-styles/aotofu-style.md
+!/output-styles/manju-style.md
 
 !/prompts/
 /prompts/*
