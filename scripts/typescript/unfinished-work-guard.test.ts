@@ -1,10 +1,8 @@
 import { describe, expect, test } from 'bun:test';
-import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const SCRIPT = join(import.meta.dir, 'unfinished-work-guard.ts');
-const STATE_DIR = mkdtempSync(join(tmpdir(), 'unfinished-work-guard-'));
 
 interface StopInput {
   lastAssistantMessage: string;
@@ -32,8 +30,6 @@ async function runHook(input: StopInput): Promise<Record<string, unknown>> {
         })),
       }),
     ),
-    // 差し戻した文は記録されるため、実際の記録ファイルに書かないよう一時ディレクトリへ向ける
-    env: { ...process.env, UNFINISHED_WORK_GUARD_STATE_DIR: STATE_DIR },
     stdout: 'pipe',
     stderr: 'pipe',
   });
@@ -286,79 +282,5 @@ describe('commit の報告', () => {
       decision: 'block',
       reason: expect.stringContaining('- コミットはしていません。'),
     });
-  });
-});
-
-describe('過去に差し戻した文の引き継ぎ', () => {
-  async function run(input: Record<string, unknown>, stateDir: string) {
-    const proc = Bun.spawn(['bun', 'run', SCRIPT], {
-      stdin: new TextEncoder().encode(
-        JSON.stringify({
-          session_id: 'unfinished-work-guard-test',
-          transcript_path: join(import.meta.dir, 'missing.jsonl'),
-          cwd: import.meta.dir,
-          ...input,
-        }),
-      ),
-      env: { ...process.env, UNFINISHED_WORK_GUARD_STATE_DIR: stateDir },
-      stdout: 'pipe',
-      stderr: 'pipe',
-    });
-    const stdout = await new Response(proc.stdout).text();
-    expect(await proc.exited).toBe(0);
-    return stdout.trim() === '' ? {} : JSON.parse(stdout);
-  }
-
-  function stop(message: string, stateDir: string) {
-    return run(
-      { hook_event_name: 'Stop', stop_hook_active: false, last_assistant_message: message },
-      stateDir,
-    );
-  }
-
-  async function nextSessionContext(stateDir: string): Promise<string> {
-    const result = await run({ hook_event_name: 'SessionStart', source: 'startup' }, stateDir);
-    return result.hookSpecificOutput?.additionalContext ?? '';
-  }
-
-  function newStateDir(): string {
-    return mkdtempSync(join(tmpdir(), 'unfinished-work-guard-'));
-  }
-
-  test('Stop で差し戻した文があるとき、次のセッションの開始時にその文を伝えること', async () => {
-    const stateDir = newStateDir();
-    await stop('設定を修正しました。\nテストは実行していません。', stateDir);
-
-    const context = await nextSessionContext(stateDir);
-
-    expect(context).toContain('- テストは実行していません。');
-  });
-
-  test('同じ文を 2 回差し戻したとき、次のセッションの開始時にその文を 1 回だけ伝えること', async () => {
-    const stateDir = newStateDir();
-    await stop('設定を修正しました。\nテストは実行していません。', stateDir);
-    await stop('型を直しました。\nテストは実行していません。', stateDir);
-
-    const context = await nextSessionContext(stateDir);
-
-    expect(context.split('\n').filter((line) => line === '- テストは実行していません。')).toEqual([
-      '- テストは実行していません。',
-    ]);
-  });
-
-  test('別々の文を 25 件差し戻したとき、次のセッションの開始時には新しい 20 件だけを伝えること', async () => {
-    const stateDir = newStateDir();
-    // 1 ターンで引用されるのは 5 文までなので、5 文ずつ 5 ターンに分けて差し戻す
-    for (let turn = 0; turn < 5; turn++) {
-      const sentences = [1, 2, 3, 4, 5].map((i) => `ファイル${turn * 5 + i}の確認はしていません。`);
-      await stop(['設定を修正しました。', ...sentences].join('\n'), stateDir);
-    }
-
-    const context = await nextSessionContext(stateDir);
-
-    const quoted = context.split('\n').filter((line) => line.startsWith('- '));
-    expect(quoted).toHaveLength(20);
-    expect(quoted).toContain('- ファイル25の確認はしていません。');
-    expect(quoted).not.toContain('- ファイル5の確認はしていません。');
   });
 });

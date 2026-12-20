@@ -1,7 +1,5 @@
 #!/usr/bin/env bun
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { defineHook } from 'cc-hooks-ts';
 import type { Token } from 'kuromoji';
 import { loadTokenizer } from './style-rules/tokenizer.ts';
@@ -235,52 +233,17 @@ function formatReason(quotes: string[]): string {
     // 範囲外の作業に理由を書かせると、「依頼がないのでコミットしていません」のような文が 1 段落増えるだけだった
     '2. それ以外(依頼の範囲外、権限や環境の制約で実行できない、ユーザーの判断が必要)なら、Claude は何も書き足さずにターンを終える。',
     'Claude は、すでにユーザーに届いた本文を再掲しないこと。',
-    // 差し戻しはそのターンにしか効かないため、以降の返答と次のセッションでも書かないよう伝える
-    'この hook は上の文をファイルに保存します。次のセッションが始まると、この hook が保存した文の一覧を会話の先頭に入れます。',
+    // 差し戻しはそのターンにしか効かないため、以降の返答でも書かないよう伝える
     // 質問まで書かせないと、ユーザーの判断が必要な場面で聞けなくなる。この hook が調べるのは本文だけなので、質問はツールに移す
-    'Claude は、このセッションの残りの返答でも次のセッションでも、同じ種類の文を本文に書かないこと。ユーザーの判断が本当に必要な質問は、Claude が本文に書かずにツールは使用せずユーザーへチャットで質問すること',
+    'Claude は、このセッションの残りの返答でも、同じ種類の文を本文に書かないこと。ユーザーの判断が本当に必要な質問は、Claude が本文に書かずにツールは使用せずユーザーへチャットで質問すること',
   ].join('\n');
 }
 
-// 毎セッションの文脈に入るので、古い文から捨てて一定の長さに保つ
-const MAX_FLAGGED = 20;
-
-function flaggedPath(): string {
-  const dir =
-    process.env.UNFINISHED_WORK_GUARD_STATE_DIR ??
-    join(homedir(), '.claude', 'state', 'unfinished-work-guard');
-  return join(dir, 'flagged.json');
-}
-
-function readFlagged(): string[] {
-  try {
-    const data: unknown = JSON.parse(readFileSync(flaggedPath(), 'utf8'));
-    return Array.isArray(data) ? data.filter((s): s is string => typeof s === 'string') : [];
-  } catch {
-    return [];
-  }
-}
-
-function recordFlagged(quotes: string[]): void {
-  const path = flaggedPath();
-  mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-  // 新しい文を先頭に置く。同じ文をまた差し戻したときは、先頭へ移して 1 つにまとめる
-  const merged = [...new Set([...quotes, ...readFlagged()])].slice(0, MAX_FLAGGED);
-  const tmp = `${path}.${process.pid}.tmp`;
-  writeFileSync(tmp, JSON.stringify(merged), { mode: 0o600 });
-  // 複数のセッションが同時に書いても、読む側が書きかけのファイルを読まないよう、書き終えてから置き換える
-  renameSync(tmp, path);
-}
-
+// 過去のセッションで差し戻した文は、今の作業と関係のない内容が毎セッションの文脈に入るだけだったので入れない
 // 命令の形で書くと、Claude がプロンプトインジェクションとみなしてユーザーに見せることがあるため、事実の形で書く
 // https://code.claude.com/docs/en/hooks#add-context-for-claude
-function formatContext(flagged: string[]): string {
-  return [
-    '過去のセッションで、Stop hook が次の文を「作業を実行していない報告」として差し戻しました。',
-    ...flagged.map((q) => `- ${q}`),
-    'この環境では、Claude は依頼の範囲内でツールで実行できる作業を実行してから結果だけを報告し、範囲外の作業や実行しなかった作業には触れないこと。ユーザーの判断が本当に必要な質問は、Claude が本文に書かずにツールは使用せずユーザーへチャットで質問すること',
-  ].join('\n');
-}
+const SESSION_CONTEXT =
+  'この環境では、Claude は依頼の範囲内でツールで実行できる作業を実行してから結果だけを報告し、範囲外の作業や実行しなかった作業には触れないこと。ユーザーの判断が本当に必要な質問は、Claude が本文に書かずにツールは使用せずユーザーへチャットで質問すること';
 
 const hook = defineHook({
   trigger: {
@@ -290,16 +253,12 @@ const hook = defineHook({
 
   run: async (context) => {
     if (context.input.hook_event_name === 'SessionStart') {
-      const flagged = readFlagged();
-      if (flagged.length === 0) {
-        return context.success();
-      }
       return context.json({
         event: 'SessionStart',
         output: {
           hookSpecificOutput: {
             hookEventName: 'SessionStart',
-            additionalContext: formatContext(flagged),
+            additionalContext: SESSION_CONTEXT,
           },
         },
       });
@@ -323,14 +282,6 @@ const hook = defineHook({
       );
       if (quotes.length === 0) {
         return context.success();
-      }
-      // 保存に失敗しても差し戻しは行う。下の catch に入ると差し戻さずに終わるため、ここで握りつぶす
-      try {
-        recordFlagged(quotes);
-      } catch (err) {
-        process.stderr.write(
-          `[unfinished-work-guard] ${err instanceof Error ? err.message : String(err)}\n`,
-        );
       }
       return context.json({
         event: 'Stop',
