@@ -1,0 +1,47 @@
+#!/usr/bin/env -S bun run --silent
+import { defineHook, runHook } from 'cc-hooks-ts';
+
+const TARGET_COMMAND = 'imozuru';
+
+const CONSTRAINTS = `## 制約条件
+
+### 作成するファイル
+- map.md
+- log.md
+- sources/ の原文
+- queries.jsonl と fetch-log.jsonl（スクリプトが自動で書く記録）
+
+### 作成しないファイル
+- extracts.json と report.html（抜き書きのページ）
+- digest.json と digest.html（詳細レポート）
+- ~/research/index.html（調査記録のダッシュボード）
+
+### 最後の返答
+- 調査内容を簡潔に説明する
+- 「感覚と合った？」の質問はしない`;
+
+const hook = defineHook({
+  trigger: {
+    UserPromptExpansion: true,
+  },
+
+  run: (context) => {
+    if (context.input.command_name !== TARGET_COMMAND) {
+      return context.success();
+    }
+
+    return context.json({
+      event: 'UserPromptExpansion',
+      output: {
+        hookSpecificOutput: {
+          hookEventName: 'UserPromptExpansion',
+          additionalContext: CONSTRAINTS,
+        },
+      },
+    });
+  },
+});
+
+if (import.meta.main) {
+  await runHook(hook);
+}

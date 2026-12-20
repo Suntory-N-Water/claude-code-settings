@@ -14,20 +14,6 @@
     "CLAUDE_CODE_DISABLE_ARTIFACT": "1",
     "CLAUDE_AFK_TIMEOUT_MS": "86400000",
     "CLAUDE_CODE_ENABLE_TELEMETRY": "1",
-    "OTEL_LOG_USER_PROMPTS": "1",
-    "CLAUDE_CODE_OTEL_DIAG_STDERR": "1",
-    "OTEL_LOG_TOOL_DETAILS": "1",
-    "OTEL_LOGS_EXPORTER": "otlp",
-    "OTEL_METRICS_EXPORTER": "otlp",
-    "OTEL_METRICS_INCLUDE_VERSION": "true",
-    "OTEL_EXPORTER_OTLP_PROTOCOL": "http/json",
-    "OTEL_METRICS_INCLUDE_ENTRYPOINT": "true",
-    "OTEL_METRICS_INCLUDE_REPOSITORY": "true",
-    "CLAUDE_CODE_ENHANCED_TELEMETRY_BETA": "1",
-    "OTEL_TRACES_EXPORTER": "otlp",
-    "OTEL_LOG_TOOL_CONTENT": "1",
-    "OTEL_EXPORTER_OTLP_ENDPOINT": "https://cc-monitor-worker.ayasnppk00.workers.dev",
-    "OTEL_EXPORTER_OTLP_HEADERS": "Authorization=Bearer ewKspLRehFuRNWX0KsLE2JMo2RQxpf5tAfvuCHPNLl8=",
     "DISABLE_COST_WARNINGS": "1",
     "CLAUDE_CODE_DISABLE_CFC_PROMPT": "1",
     "CLAUDE_CODE_DISABLE_CRON": "1",
@@ -111,6 +97,17 @@
             "type": "command",
             "command": "bun run -i --silent ~/.claude/scripts/typescript/herdr-pane-status.ts",
             "async": true
+          }
+        ]
+      }
+    ],
+    "UserPromptExpansion": [
+      {
+        "matcher": "imozuru",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun run -i --silent ~/.claude/scripts/typescript/imozuru-constraints.ts"
           }
         ]
       }
