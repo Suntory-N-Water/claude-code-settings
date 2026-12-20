@@ -56,7 +56,11 @@
     "fewer-permission-prompts": "off",
     "init": "off",
     "claude-in-chrome": "off",
-    "update-config": "off"
+    "update-config": "off",
+    "claude-approvals": "off",
+    "steward": "off",
+    "computer-use": "off",
+    "eval-builder": "off"
   },
   "hooks": {
     "SessionStart": [
@@ -233,11 +237,12 @@
   },
   "enabledPlugins": {
     "general-dev-skills@suntory-n-water-marketplace": true,
-    "mattpocock-skills@claude-plugins-official": true,
     "general-dev-mods@suntory-n-water-marketplace": true,
     "plugin-authoring@builtin": false,
     "visual-html@suntory-n-water-marketplace": true,
-    "gutai-chusho@suntory-n-water-marketplace": true
+    "gutai-chusho@suntory-n-water-marketplace": true,
+    "claude-platform@builtin": false,
+    "cc-plugin-easel@builtin": false
   },
   "extraKnownMarketplaces": {
     "suntory-n-water-marketplace": {
@@ -283,13 +288,6 @@
   "emojiCompletionEnabled": false,
   "awaySummaryEnabled": false,
   "showClearContextOnPlanAccept": true,
-  "pluginConfigs": {
-    "agents-md@builtin": {
-      "options": {
-        "instructionFiles": "claude-md-or-agents-md"
-      }
-    }
-  },
   "plansDirectory": ".claude/plans",
   "tui": "fullscreen",
   "timeFormat": "24-hour",
