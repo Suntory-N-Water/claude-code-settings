@@ -48,6 +48,9 @@
 !/skills/
 /skills/*
 !/skills/*/
+# Claude Codeが自動で同期するスキルと、その削除済みの退避先
+/skills/synced/
+/skills/.trash/
 
 !/web-setup/
 /web-setup/*
