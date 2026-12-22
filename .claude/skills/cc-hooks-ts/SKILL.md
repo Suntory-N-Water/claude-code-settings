@@ -1,11 +1,11 @@
 ---
 name: cc-hooks-ts
-description: This skill is the mandatory reference for all Claude Code hook creation. Use cc-hooks-ts for every hook. This skill should be used when the user asks to "create a hook", "add a hook", "write a hook", "implement a hook", "rewrite hooks in TypeScript", "use cc-hooks-ts", or needs to build any Claude Code hook — cc-hooks-ts is always required regardless of whether explicitly mentioned.
+description: Reference for writing Claude Code hooks with cc-hooks-ts, the library every hook in this repository uses. Use it whenever a task creates, changes, or rewrites a Claude Code hook, even if the user does not name cc-hooks-ts.
 ---
 
 # Creating Claude Code Hooks with cc-hooks-ts
 
-**cc-hooks-ts is mandatory for all hook development.** Never write raw hook scripts without it.
+Write every hook with cc-hooks-ts. The hooks in this repository use it for typed input and output, so a raw script would not match them.
 
 ## Install
 
