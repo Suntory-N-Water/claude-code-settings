@@ -79,6 +79,44 @@ export function formatReport(
   return lines.join('\n');
 }
 
+interface DictionaryEntry {
+  message: string;
+}
+
+// 指摘された語だけを伝えると、言い換えた先が別の語で再び拒否される。
+// 1 回で直せるよう、辞書にある語をすべて渡す
+async function loadRules(): Promise<string> {
+  const [preset, user]: [{ dictionary: DictionaryEntry[] }, { entries: DictionaryEntry[] }] =
+    await Promise.all([
+      // preset は辞書を exports で公開していないため、ファイルのパスで読み込む
+      import(join(ROOT, 'node_modules/textlint-rule-preset-ai-words-ja/lib/dictionary.js')),
+      Bun.file(join(ROOT, 'ai-words.json')).json(),
+    ]);
+  // preset のメッセージは語のほかは同じ文面なので、語だけを並べる
+  const presetWords = new Set(
+    preset.dictionary.map(({ message }) => /^"([^"]+)"/u.exec(message)?.[1] ?? message),
+  );
+  const userMessages = new Set(user.entries.map(({ message }) => message));
+  return [
+    '実行し直す前に、次のルールをすべて読み、メッセージ全体がどれにも当たらないことを確認してください。',
+    `- 使わない語: ${[...presetWords].join('、')}`,
+    '- 文頭から 5 文字以内の主題「〜は」の直後に読点を打たない',
+    ...[...userMessages].map((message) => `- ${message}`),
+  ].join('\n');
+}
+
+async function buildReason(reports: Parameters<typeof formatReport>[0]): Promise<string> {
+  const report = formatReport(reports);
+  try {
+    return `${report}\n\n${await loadRules()}`;
+  } catch (error) {
+    // ルールを読み込めなくても、指摘は伝える
+    const detail = error instanceof Error ? error.message : String(error);
+    process.stderr.write(`[textlint-git-message] ${detail}\n`);
+    return report;
+  }
+}
+
 const hook = defineHook({
   trigger: {
     PreToolUse: {
@@ -125,7 +163,7 @@ const hook = defineHook({
           hookSpecificOutput: {
             hookEventName: 'PreToolUse',
             permissionDecision: 'deny',
-            permissionDecisionReason: formatReport(reports),
+            permissionDecisionReason: await buildReason(reports),
           },
         },
       });
