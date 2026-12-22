@@ -10,6 +10,8 @@ import { isRawContentURL } from '../utils/url';
 const OUTPUT_ROOT = join(homedir(), '.claude', 'web-fetch');
 const MAX_FILE_NAME_LENGTH = 245;
 const MAX_DESCRIPTION_FILE_NAME_LENGTH = 60;
+// 静的 HTML の本文がこの文字数に満たなければ、JavaScript で描画するページとみなす
+const MIN_STATIC_BODY_TEXT_LENGTH = 200;
 
 const NAMED_ENTITIES: Record<string, string> = {
   amp: '&',
@@ -113,6 +115,11 @@ async function extractMarkdown(
   return { markdown: result.content, title: result.title };
 }
 
+// リンクはナビゲーションだけのページでも大量に出るため、本文の量には数えない
+function countBodyTextLength(markdown: string): number {
+  return markdown.replace(/\[[^\]]*\]\([^)]*\)/g, '').replace(/\s+/g, '').length;
+}
+
 function isPdfResponse(response: Response, urlObj: URL): boolean {
   const contentType = response.headers.get('Content-Type')?.toLowerCase();
   if (contentType?.includes('application/pdf') === true) {
@@ -134,12 +141,16 @@ async function extractHtmlPage(
 ): Promise<ExtractedPage | undefined> {
   let html = await response.text();
   let extracted = await extractMarkdown(html, url);
-  // 静的ページでもたまに空のマークダウンが出力されることがある
-  // その場合はPlaywrightで動的にHTMLを取得する
-  if (extracted.markdown.length === 0) {
+  // SPA のシェルはナビゲーションのリンクだけが抽出されることがあるため、空かどうかではなく本文の量で判定する
+  if (countBodyTextLength(extracted.markdown) < MIN_STATIC_BODY_TEXT_LENGTH) {
     const { fetchDynamicHtml } = await import('../utils/playwright');
-    html = await fetchDynamicHtml(url);
-    extracted = await extractMarkdown(html, url);
+    const dynamicHtml = await fetchDynamicHtml(url);
+    const dynamicExtracted = await extractMarkdown(dynamicHtml, url);
+    // もともと本文が短い静的ページもあるので、内容が増えたときだけ差し替える
+    if (dynamicExtracted.markdown.length > extracted.markdown.length) {
+      html = dynamicHtml;
+      extracted = dynamicExtracted;
+    }
     // Playwrightでも取得できない場合は通常のWebFetchを使う
     if (extracted.markdown.length === 0) {
       return undefined;
