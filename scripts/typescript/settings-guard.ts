@@ -9,7 +9,8 @@ const SETTINGS_PATH = 'settings.json';
 // 仕事用PCのユーザー名での push を止める。Claude はクラウドセッションの既定のユーザー名
 const ALLOWED_USER_NAMES = ['sui', 'Claude'];
 
-const OTEL_KEY = /(?:^|_)OTEL/;
+// CLAUDE_CODE_ENHANCED_TELEMETRY_BETA は名前に OTEL を含まないが、OTELのトレースを有効にする設定
+const OTEL_KEY = /(?:^|_)OTEL|^CLAUDE_CODE_ENHANCED_TELEMETRY_BETA$/;
 const SECRET_KEY =
   /(?:^|_)(?:TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIALS?|KEY|APIKEY|AUTHORIZATION|HEADERS)(?:_|$)/;
 const SECRET_VALUES = [
