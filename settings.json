@@ -89,6 +89,11 @@
           },
           {
             "type": "command",
+            "command": "bun run -i --silent ~/.claude/scripts/typescript/answer-judge.ts",
+            "timeout": 10
+          },
+          {
+            "type": "command",
             "command": "bun run -i --silent ~/.claude/scripts/typescript/herdr-pane-status.ts",
             "async": true
           }
@@ -203,6 +208,15 @@
           {
             "type": "command",
             "command": "bun run -i --silent ~/.claude/scripts/typescript/japanese-guard.ts"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun run -i --silent ~/.claude/scripts/typescript/answer-judge.ts",
+            "timeout": 30
           }
         ]
       }
