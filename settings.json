@@ -7,13 +7,12 @@
     "CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR": "1",
     "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
     "CLAUDE_CODE_NEW_INIT": "1",
-    "CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL": "1",
-    "ENABLE_CLAUDEAI_MCP_SERVERS": "false",
     "CLAUDE_CODE_AUTO_CONNECT_IDE": "false",
     "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet",
     "CLAUDE_CODE_DISABLE_ARTIFACT": "1",
     "CLAUDE_AFK_TIMEOUT_MS": "86400000",
     "CLAUDE_CODE_ENABLE_TELEMETRY": "1",
+    "CLAUDE_CODE_ENHANCED_TELEMETRY_BETA": "1",
     "DISABLE_COST_WARNINGS": "1",
     "CLAUDE_CODE_DISABLE_CFC_PROMPT": "1",
     "CLAUDE_CODE_DISABLE_CRON": "1",
@@ -43,7 +42,6 @@
     "defaultMode": "auto"
   },
   "model": "opus",
-  "disableClaudeAiConnectors": true,
   "skillOverrides": {
     "dataviz": "off",
     "artifact-capabilities": "off",
@@ -75,10 +73,6 @@
             "type": "command",
             "command": "sh ~/.claude/hooks/herdr-agent-state.sh session",
             "timeout": 10
-          },
-          {
-            "type": "command",
-            "command": "bun run -i --silent ~/.claude/scripts/typescript/unfinished-work-guard.ts"
           }
         ]
       }
@@ -210,14 +204,6 @@
           {
             "type": "command",
             "command": "bun run -i --silent ~/.claude/scripts/typescript/japanese-guard.ts"
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bun run -i --silent ~/.claude/scripts/typescript/unfinished-work-guard.ts"
           }
         ]
       }
