@@ -53,7 +53,7 @@ interface Segment {
   heredocs: string[];
 }
 
-function readSegment(tokens: Token[]): Segment {
+export function readSegment(tokens: Token[]): Segment {
   const words: string[] = [];
   const heredocs: string[] = [];
   for (const token of tokens) {
@@ -66,7 +66,7 @@ function readSegment(tokens: Token[]): Segment {
   return { words, heredocs };
 }
 
-function stripPrefixes(words: string[]): string[] {
+export function stripPrefixes(words: string[]): string[] {
   let cursor = 0;
   while (cursor < words.length && COMMAND_PREFIXES.has(words[cursor] ?? '')) {
     const isRtk = words[cursor] === 'rtk';
@@ -81,7 +81,7 @@ function stripPrefixes(words: string[]): string[] {
   return words.slice(cursor);
 }
 
-function subcommandsOf(words: string[], depth: number): string[] {
+export function subcommandsOf(words: string[], depth: number): string[] {
   const found: string[] = [];
   for (let index = 1; index < words.length && found.length < depth; index++) {
     const word = words[index] ?? '';
