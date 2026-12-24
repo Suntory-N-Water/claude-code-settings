@@ -5,6 +5,9 @@ const TARGET_COMMAND = 'imozuru';
 
 const CONSTRAINTS = `## 制約条件
 
+### はじめに
+必ずサブエージェントを使用して調査を実施すること
+
 ### 作成するファイル
 - map.md
 - log.md
