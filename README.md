@@ -22,6 +22,24 @@ mv ~/.claude ~/.claude_backup_$(date +%Y%m%d_%H%M%S)
 git clone https://github.com/Suntory-N-Water/claude-code-settings.git ~/.claude
 ```
 
+### 依存パッケージとGit hookのインストール
+
+クローンした後に `bun install` を実行すると、lefthookのGit hookも登録されます。
+
+```bash
+cd ~/.claude && bun install
+```
+
+## settings.jsonをpushする
+
+`settings.json` に機密情報やOTEL関連の設定が入ったまま公開されるのを、Git hookで防ぎます。
+
+- `settings.json` に機密情報かOTEL関連の設定があると、コミットとpushを拒否します
+- gitのユーザー名が `sui` か `Claude` でなければ、pushを拒否します
+- 許可するユーザー名と、機密情報とみなすキーや値は `scripts/typescript/settings-guard.ts` で変更できます
+
+公開できない項目を除いてpushするときは、このリポジトリでClaude Codeを開き、`/push-settings` を実行します。手元の `settings.json` は変わりません。
+
 ## プラグインから使うスキルだけを残す
 
 プラグインのうち使うスキルだけを `~/.claude/skills/` にコピーしてから、プラグインをアンインストールします。

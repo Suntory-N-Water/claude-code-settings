@@ -1,0 +1,11 @@
+# リポジトリ直下の settings.json に機密情報やOTEL関連の設定が入ったまま公開されるのを防ぐ
+pre-commit:
+  jobs:
+    - name: settings-guard
+      run: bun scripts/typescript/settings-guard.ts commit
+
+pre-push:
+  jobs:
+    - name: settings-guard
+      use_stdin: true
+      run: bun scripts/typescript/settings-guard.ts push {1}

@@ -1,111 +1,65 @@
 #!/usr/bin/env -S bun run --silent
 import { defineHook, runHook } from 'cc-hooks-ts';
-import { isAbsolute, join, resolve } from 'pathe';
+import { resolve } from 'pathe';
+import { readSegment, stripPrefixes, subcommandsOf } from './git-message-targets.ts';
+import { splitSegments, tokenize } from './md-to-html/bash-targets.ts';
 
-// リポジトリ直下の settings.json には OTEL の Bearer トークンなど環境固有の秘密が入るため、
-// git の履歴へ載せない。deny ルールは前方一致でコマンドの中身を見ないので、
-// `git add .` や `git commit -a` のような間接的な経路はここで塞ぐ。
-const PROTECTED_PATH = 'settings.json';
-// pathspec magic の :/ でリポジトリ直下に固定する (cwd がサブディレクトリでも、
-// また .claude/settings.json を巻き込まないため)
-const PROTECTED_PATHSPEC = ':/settings.json';
-const BULK_ADD_ARGS = new Set(['.', '-A', '--all', '-u', '--update', ':/', '*']);
+// settings.json の中身は lefthook から呼ぶ settings-guard.ts が検査する。
+// ここでは、その検査が実行されないままコミットや push されるのを防ぐ。
+const GUARDED_GIT_SUBCOMMANDS = new Set(['commit', 'push']);
+const GUARDED_STACK_SUBCOMMANDS = new Set(['push', 'submit', 'sync']);
 
-function segments(command: string): string[] {
-  return command.split(/&&|\|\||[;|\n]/).map((s) => s.trim());
-}
+type GuardedCommand = { skipsHooks: boolean };
 
-function tokens(segment: string): string[] {
-  return segment.split(/\s+/).filter((t) => t.length > 0);
-}
+function readGuardedCommand(rawWords: string[]): GuardedCommand | undefined {
+  const start = rawWords.findIndex((word) => !/^\w+=/.test(word));
+  const assignments = rawWords.slice(0, Math.max(start, 0));
+  const words = stripPrefixes(rawWords.slice(assignments.length));
+  const disablesLefthook = assignments.some((word) => word.startsWith('LEFTHOOK'));
 
-function isGitSubcommand(args: string[], subcommand: string): boolean {
-  if (args[0] !== 'git') {
-    return false;
-  }
-  // `git -C dir add` のようにグローバルオプションが挟まる形も拾う
-  for (let i = 1; i < args.length; i++) {
-    const arg = args[i];
-    if (arg === undefined || arg.startsWith('-')) {
-      continue;
+  if (words[0] === 'git') {
+    const subcommand = subcommandsOf(words, 1)[0] ?? '';
+    if (!GUARDED_GIT_SUBCOMMANDS.has(subcommand)) {
+      return undefined;
     }
-    if (['-C', '-c', '--git-dir', '--work-tree'].includes(args[i - 1] ?? '')) {
-      continue;
+    // push の -n は --dry-run なので、commit の -n だけを --no-verify とみなす
+    const skipsHooks = words.some(
+      (word) => word === '--no-verify' || (subcommand === 'commit' && /^-[aqsv]*n/.test(word)),
+    );
+    return { skipsHooks: disablesLefthook || skipsHooks };
+  }
+  if (words[0] === 'gh') {
+    const [group, action = ''] = subcommandsOf(words, 2);
+    if (group === 'stack' && GUARDED_STACK_SUBCOMMANDS.has(action)) {
+      return { skipsHooks: disablesLefthook };
     }
-    return arg === subcommand;
   }
-  return false;
+  return undefined;
 }
 
-// トークンを cwd 基準で解決し、リポジトリ直下の settings.json と一致するかを見る。
-// 文字列末尾での判定だと .claude/settings.json まで巻き込むため、絶対パスで比べる。
-function pointsAtProtected(token: string, cwd: string, repoRoot: string): boolean {
-  if (token.startsWith('-')) {
-    return false;
+async function isLefthookInstalled(cwd: string): Promise<boolean> {
+  for (const name of ['pre-commit', 'pre-push']) {
+    const proc = Bun.spawnSync(['git', 'rev-parse', '--git-path', `hooks/${name}`], { cwd });
+    const file = Bun.file(resolve(cwd, proc.stdout.toString().trim()));
+    if (!(await file.exists()) || !(await file.text()).includes('lefthook')) {
+      return false;
+    }
   }
-  const raw = token.replace(/^['"]|['"]$/g, '');
-  const absolute = isAbsolute(raw) ? raw : resolve(cwd, raw);
-  return absolute === join(repoRoot, PROTECTED_PATH);
-}
-
-async function git(cwd: string, args: string[]): Promise<string> {
-  const proc = Bun.spawn(['git', ...args], {
-    cwd,
-    stdio: ['ignore', 'pipe', 'ignore'],
-  });
-  const out = await new Response(proc.stdout).text();
-  await proc.exited;
-  return out;
-}
-
-async function isProtectedDirty(cwd: string): Promise<boolean> {
-  const out = await git(cwd, ['status', '--porcelain', '--', PROTECTED_PATHSPEC]);
-  return out.trim().length > 0;
-}
-
-async function isProtectedStaged(cwd: string): Promise<boolean> {
-  const out = await git(cwd, ['diff', '--cached', '--name-only', '--', PROTECTED_PATHSPEC]);
-  return out.trim().length > 0;
-}
-
-async function isProtectedUnpushed(cwd: string): Promise<boolean> {
-  const out = await git(cwd, ['diff', '--name-only', '@{u}..HEAD', '--', PROTECTED_PATHSPEC]);
-  return out.trim().length > 0;
+  return true;
 }
 
 async function denyReason(command: string, cwd: string): Promise<string | undefined> {
-  const repoRoot = (await git(cwd, ['rev-parse', '--show-toplevel'])).trim();
-  if (!repoRoot) {
+  const guarded = splitSegments(tokenize(command))
+    .map((tokens) => readGuardedCommand(readSegment(tokens).words))
+    .filter((found) => found !== undefined);
+  if (guarded.length === 0) {
     return undefined;
   }
-
-  for (const segment of segments(command)) {
-    const args = tokens(segment);
-
-    if (isGitSubcommand(args, 'add')) {
-      if (args.some((a) => pointsAtProtected(a, cwd, repoRoot))) {
-        return `${PROTECTED_PATH} を直接 add しようとしています`;
-      }
-      if (args.some((a) => BULK_ADD_ARGS.has(a)) && (await isProtectedDirty(cwd))) {
-        return `一括 add で ${PROTECTED_PATH} が巻き込まれます。パスを明示して add してください`;
-      }
-    }
-
-    if (isGitSubcommand(args, 'commit')) {
-      const commitsAll = args.some(
-        (a) => a === '-a' || a === '--all' || /^-[a-z]*a[a-z]*$/.test(a),
-      );
-      if (commitsAll && (await isProtectedDirty(cwd))) {
-        return `commit -a で ${PROTECTED_PATH} が巻き込まれます`;
-      }
-      if (await isProtectedStaged(cwd)) {
-        return `${PROTECTED_PATH} が staged です。git restore --staged ${PROTECTED_PATH} で外してください`;
-      }
-    }
-
-    if (isGitSubcommand(args, 'push') && (await isProtectedUnpushed(cwd))) {
-      return `未 push のコミットに ${PROTECTED_PATH} の変更が含まれています`;
-    }
+  if (guarded.some((found) => found.skipsHooks)) {
+    return 'Git hookを省略すると、settings.json の機密情報を検査せずにコミットや push されます。--no-verify や LEFTHOOK を指定せずに実行してください。';
+  }
+  if (!(await isLefthookInstalled(cwd))) {
+    return 'lefthookのGit hookが登録されていないため、settings.json の機密情報を検査できません。リポジトリ直下で `bun install` を実行してから、やり直してください。';
   }
   return undefined;
 }
@@ -118,20 +72,7 @@ const hook = defineHook({
   },
 
   run: async (context) => {
-    const { command } = context.input.tool_input;
-    if (typeof command !== 'string' || !command.includes('git')) {
-      return context.success();
-    }
-
-    let reason: string | undefined;
-    try {
-      reason = await denyReason(command, context.input.cwd);
-    } catch {
-      // git リポジトリ外での実行が大半なので通す。保護対象のリポジトリ内では
-      // git コマンドが失敗しないため、ここへは来ない
-      return context.success();
-    }
-
+    const reason = await denyReason(context.input.tool_input.command, context.input.cwd);
     if (reason === undefined) {
       return context.success();
     }
@@ -142,7 +83,7 @@ const hook = defineHook({
         hookSpecificOutput: {
           hookEventName: 'PreToolUse',
           permissionDecision: 'deny',
-          permissionDecisionReason: `${reason}。${PROTECTED_PATH} は環境固有の秘密を含むため git 管理しません。`,
+          permissionDecisionReason: reason,
         },
       },
     });

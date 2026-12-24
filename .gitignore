@@ -11,6 +11,7 @@
 !/biome.json
 !/bun.lock
 !/bunfig.toml
+!/lefthook.yml
 !/package.json
 !/settings.json
 !/tsconfig.json
