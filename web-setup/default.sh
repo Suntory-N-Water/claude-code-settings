@@ -27,6 +27,9 @@ EOF
   claude plugin install -y general-dev-skills@suntory-n-water-marketplace || true
   claude plugin install -y visual-html@suntory-n-water-marketplace || true
   claude plugin install -y gutai-chusho@suntory-n-water-marketplace || true
+
+  claude plugin marketplace add cursor/plugins || true
+  claude plugin install -y pstack@cursor-plugins || true
 ) &
 
 (
