@@ -264,7 +264,8 @@
       "source": {
         "source": "github",
         "repo": "Suntory-N-Water/suntory-n-water-marketplace"
-      }
+      },
+      "autoUpdate": true
     },
     "claude-plugins-official": {
       "source": {
@@ -276,7 +277,8 @@
       "source": {
         "source": "github",
         "repo": "cursor/plugins"
-      }
+      },
+      "autoUpdate": true
     }
   },
   "outputStyle": "manju-style",
