@@ -255,6 +255,7 @@
     "plugin-authoring@builtin": false,
     "visual-html@suntory-n-water-marketplace": true,
     "gutai-chusho@suntory-n-water-marketplace": true,
+    "pstack@cursor-plugins": true,
     "claude-platform@builtin": false,
     "cc-plugin-easel@builtin": false
   },
@@ -269,6 +270,12 @@
       "source": {
         "source": "github",
         "repo": "anthropics/claude-plugins-official"
+      }
+    },
+    "cursor-plugins": {
+      "source": {
+        "source": "github",
+        "repo": "cursor/plugins"
       }
     }
   },
@@ -314,8 +321,8 @@
   "skipWorkflowUsageWarning": true,
   "theme": "dark",
   "autoCompactEnabled": true,
-  "idleCompaction": false,
   "precomputeCompactionEnabled": false,
+  "idleCompaction": false,
   "switchModelsOnFlag": false,
   "showTurnDuration": false,
   "remoteControlAtStartup": false,

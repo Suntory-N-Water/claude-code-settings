@@ -45,6 +45,10 @@
 /prompts/*
 !/prompts/opus5-response-rule.md
 
+!/rules/
+/rules/*
+!/rules/pstack-models.md
+
 # 末尾の / はシンボリックリンクに一致しないため、実体のあるスキルだけが追跡対象に戻る
 !/skills/
 /skills/*
