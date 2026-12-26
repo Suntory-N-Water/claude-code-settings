@@ -217,6 +217,12 @@
             "type": "command",
             "command": "bun run -i --silent ~/.claude/scripts/typescript/answer-judge.ts",
             "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "bun run -i --silent ~/.claude/scripts/typescript/answer-judge.ts disclaimer",
+            "timeout": 30,
+            "async": true
           }
         ]
       }
