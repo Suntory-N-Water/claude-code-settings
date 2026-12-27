@@ -129,6 +129,15 @@
             "command": "bun run -i --silent ~/.claude/scripts/typescript/md-to-html.ts"
           }
         ]
+      },
+      {
+        "matcher": "Skill",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun run -i --silent ~/.claude/scripts/typescript/imozuru-constraints.ts"
+          }
+        ]
       }
     ],
     "PreToolUse": [

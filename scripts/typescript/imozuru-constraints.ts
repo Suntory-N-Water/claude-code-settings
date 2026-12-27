@@ -26,9 +26,29 @@ const CONSTRAINTS = `## 制約条件
 const hook = defineHook({
   trigger: {
     UserPromptExpansion: true,
+    // メッセージの途中に書かれた /imozuru はコマンドとして展開されず、Skillツールで呼び出される
+    PostToolUse: {
+      Skill: true,
+    },
   },
 
   run: (context) => {
+    if (context.input.hook_event_name === 'PostToolUse') {
+      if (context.input.tool_input.skill !== TARGET_COMMAND) {
+        return context.success();
+      }
+
+      return context.json({
+        event: 'PostToolUse',
+        output: {
+          hookSpecificOutput: {
+            hookEventName: 'PostToolUse',
+            additionalContext: CONSTRAINTS,
+          },
+        },
+      });
+    }
+
     if (context.input.command_name !== TARGET_COMMAND) {
       return context.success();
     }
