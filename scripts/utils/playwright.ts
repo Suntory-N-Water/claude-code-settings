@@ -1,6 +1,6 @@
 import { chromium } from 'playwright';
 
-const NAVIGATION_TIMEOUT = 30 * 1000;
+const NAVIGATION_TIMEOUT = 15 * 1000;
 const RENDER_TIMEOUT = 10 * 1000;
 // 空の SPA シェルと本文描画後を区別するための閾値
 const MIN_BODY_TEXT_LENGTH = 500;
