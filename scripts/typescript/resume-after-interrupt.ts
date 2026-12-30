@@ -3,19 +3,20 @@ import { defineHook, runHook } from 'cc-hooks-ts';
 
 const INTERRUPT_MARKER = '[Request interrupted by user';
 
-// エスケープで中断すると、Claude には「ユーザーが操作を拒否した。止めて指示を待て」としか伝わらない。
+// エスケープや、実行中のメッセージ送信で中断すると、Claude には「ユーザーが操作を拒否した。止めて指示を待て」としか伝わらない。
 // 利用者が中断するのは、ほとんどが途中で指示を足したいときで、作業の取り消しではない。
 // 中断の直後の指示に、作業を再開するよう添える。
 const RESUME_CONTEXT = [
-  '直前の応答は、利用者がエスケープで中断しました。',
-  '中断は作業の取り消しではなく、途中で指示を足すためのものです。拒否と表示された操作も、利用者が止めたいと判断したわけではありません。',
-  'このメッセージの指示を反映したら、中断した作業を、拒否と表示された操作も含めて、確認を求めずにそのまま再開してください。',
+  '直前の応答は、利用者がエスケープか新しいメッセージの送信で中断しました。',
+  '中断は、途中で指示を足すためのものです。中断で拒否と表示された操作も、利用者は続けてほしいと考えています。',
+  'このメッセージの指示を反映したら、中断した作業を、拒否と表示された操作も含めて、すぐに再開してください。',
   '作業をやめてよいのは、利用者がこのメッセージで中止や取りやめをはっきり求めたときに限ります。',
 ].join('\n');
 
 type TranscriptRecord = {
   type?: string;
   isMeta?: boolean;
+  interruptedBySendNow?: boolean;
   message?: { content?: unknown };
 };
 
@@ -49,6 +50,10 @@ export async function followsInterrupt(transcriptPath: string, prompt: string): 
       record = JSON.parse(lines[i] ?? '');
     } catch {
       continue;
+    }
+    // 実行中に送ったメッセージで操作がキャンセルされたときは、中断の印の文の代わりにこの項目が記録される
+    if (record.interruptedBySendNow === true) {
+      return true;
     }
     const text = userText(record);
     // 今回の指示がすでに記録に書かれていることがあるので、それは飛ばして 1 つ前を見る
