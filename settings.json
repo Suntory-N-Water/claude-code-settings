@@ -286,7 +286,7 @@
     "suntory-n-water-marketplace": {
       "source": {
         "source": "github",
-        "repo": "Suntory-N-Water/suntory-n-water-marketplace"
+        "repo": "suise-dev/suntory-n-water-marketplace"
       },
       "autoUpdate": true
     },

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/Suntory-N-Water/claude-code-settings/main/scripts/typescript/stop-checks.schema.json",
+  "$id": "https://raw.githubusercontent.com/suise-dev/claude-code-settings/main/scripts/typescript/stop-checks.schema.json",
   "title": "stop-checks",
   "description": "リポジトリの .claude/stop-checks.json の書き方。~/.claude/scripts/typescript/stop-checks.ts(settings.json の hooks.Stop と hooks.UserPromptSubmit に登録)が読み、Claude がターンを終える前に、ここに書いた内容を hook 自身が確かめる。足りなければ終了を差し戻す。このファイルがないリポジトリでは何もしない。",
   "type": "object",

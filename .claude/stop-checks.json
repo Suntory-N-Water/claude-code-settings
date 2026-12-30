@@ -1,5 +1,5 @@
 {
-  "$schema": "https://raw.githubusercontent.com/Suntory-N-Water/claude-code-settings/main/scripts/typescript/stop-checks.schema.json",
+  "$schema": "https://raw.githubusercontent.com/suise-dev/claude-code-settings/main/scripts/typescript/stop-checks.schema.json",
   "commands": [
     {
       "name": "テスト",

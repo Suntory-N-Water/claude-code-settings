@@ -8,7 +8,7 @@ set -u
 ) &
 
 (
-  git clone --depth 1 https://github.com/Suntory-N-Water/claude-code-settings.git /tmp/cc-settings
+  git clone --depth 1 https://github.com/suise-dev/claude-code-settings.git /tmp/cc-settings
   mkdir -p "$HOME/.claude"
   cp -a /tmp/cc-settings/. "$HOME/.claude/"
   cd "$HOME/.claude" && bun install
@@ -23,7 +23,7 @@ set -u
 - プロキシはタグのプッシュとブランチの削除を拒否する
 EOF
 
-  claude plugin marketplace add Suntory-N-Water/suntory-n-water-marketplace || true
+  claude plugin marketplace add suise-dev/suntory-n-water-marketplace || true
   claude plugin install -y general-dev-skills@suntory-n-water-marketplace || true
   claude plugin install -y visual-html@suntory-n-water-marketplace || true
   claude plugin install -y gutai-chusho@suntory-n-water-marketplace || true

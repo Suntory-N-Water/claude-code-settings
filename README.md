@@ -7,7 +7,7 @@
 既存の `.claude` ディレクトリがない場合は、直接クローンできます。
 
 ```bash
-git clone https://github.com/Suntory-N-Water/claude-code-settings.git ~/.claude
+git clone https://github.com/suise-dev/claude-code-settings.git ~/.claude
 ```
 
 ### 既存の `.claude` ディレクトリがある場合
@@ -19,7 +19,7 @@ git clone https://github.com/Suntory-N-Water/claude-code-settings.git ~/.claude
 mv ~/.claude ~/.claude_backup_$(date +%Y%m%d_%H%M%S)
 
 # 新しい設定をクローン
-git clone https://github.com/Suntory-N-Water/claude-code-settings.git ~/.claude
+git clone https://github.com/suise-dev/claude-code-settings.git ~/.claude
 ```
 
 ### 依存パッケージとGit hookのインストール
