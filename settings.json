@@ -1,6 +1,6 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
-  "cleanupPeriodDays": 90,
+  "cleanupPeriodDays": 365,
   "syncClaudeAiSkills": false,
   "syncClaudeAiPlugins": false,
   "env": {
@@ -55,7 +55,6 @@
     "keybindings-help": "off",
     "fewer-permission-prompts": "off",
     "init": "off",
-    "claude-in-chrome": "off",
     "update-config": "off",
     "claude-approvals": "off",
     "steward": "off",
@@ -304,7 +303,7 @@
       "autoUpdate": true
     }
   },
-  "outputStyle": "manju-style",
+  "outputStyle": "sui-style",
   "language": "日本語",
   "feedbackSurveyRate": 0,
   "feedbackDrafts": "off",
